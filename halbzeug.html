@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Halbzeug – Halbzeuglager</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/vendor/qrcode.js"></script>
+</head>
+<body>
+  <header id="kopf"></header>
+  <main id="inhalt"><p>Lade …</p></main>
+
+  <script type="module">
+    import { db } from './js/db.js';
+    import { seiteStarten, esc, zahl, abmessung, bestandText, nummer, detailUrl, qrSvg, meldung } from './js/common.js';
+
+    await seiteStarten();
+
+    const params = new URLSearchParams(location.search);
+    const id = params.get('id');
+    let istNeu = params.get('neu') === '1';
+    const main = document.getElementById('inhalt');
+    const ARTEN = { anlage: 'Angelegt', entnahme: 'Entnahme', zugang: 'Zugang', korrektur: 'Korrektur' };
+
+    async function laden() {
+      const h = id ? await db.eins(id) : null;
+      if (!h) {
+        main.innerHTML = '<div class="karte">Dieses Halbzeug gibt es nicht (mehr). <a href="index.html">Zur Übersicht</a></div>';
+        return;
+      }
+      const buchungen = await db.buchungen(id);
+      zeigen(h, buchungen);
+    }
+
+    function zeigen(h, buchungen) {
+      document.title = `${h.bezeichnung} – Halbzeuglager`;
+      const einh = h.einheit === 'Stück' ? 'Stk.' : 'mm';
+      const leer = Number(h.bestand) <= 0;
+      const schnell = h.einheit === 'Stück' ? [1, 2, 5] : [50, 100, 250, 500, 1000];
+      const etikett = `
+        <div class="etikett">
+          <div class="qr">${qrSvg(detailUrl(h.id))}</div>
+          <div class="txt">
+            <div class="enr">${nummer(h)}</div>
+            <div class="eabm">${esc(abmessung(h))}</div>
+            <div>${esc(h.werkstoff)}</div>
+            <div>${esc(h.form)}</div>
+            ${h.lagerort ? `<div>${esc(h.lagerort)}</div>` : ''}
+          </div>
+        </div>`;
+
+      main.innerHTML = `
+        ${istNeu ? `<div class="karte" style="border-color:var(--gruen)">
+            <strong>Halbzeug angelegt.</strong> Drucke jetzt das Etikett und klebe es auf das Halbzeug.
+            <div class="druckbereich" style="margin:.8rem 0">${etikett}</div>
+            <div class="aktionen"><button id="drucken-neu">Etikett drucken</button>
+            <a class="knopf zweit" href="neu.html">Weiteres Halbzeug anlegen</a></div>
+          </div>` : ''}
+
+        <div class="karte">
+          <div class="kopfdaten">
+            <div>
+              <div class="nr">${nummer(h)}</div>
+              <h1 style="margin:.1rem 0">${esc(h.bezeichnung)}</h1>
+              <div>${esc(h.werkstoff)} · ${esc(h.form)} · <strong>${esc(abmessung(h))}</strong></div>
+            </div>
+            <div style="text-align:right">
+              <div class="nr">Im Lager</div>
+              <div class="gross ${leer ? 'leer' : ''}">${esc(bestandText(h))}</div>
+            </div>
+          </div>
+          <dl class="daten">
+            ${h.lagerort ? `<dt>Lagerort</dt><dd>${esc(h.lagerort)}</dd>` : ''}
+            ${h.notiz ? `<dt>Notiz</dt><dd>${esc(h.notiz)}</dd>` : ''}
+          </dl>
+        </div>
+
+        <form id="entnahme" class="karte">
+          <h2 style="margin-top:0">Entnahme eintragen</h2>
+          <label for="menge">Entnommene Menge</label>
+          <div class="mengezeile">
+            <input id="menge" type="number" inputmode="decimal" min="0" step="any" required ${leer ? 'disabled' : ''}
+                   placeholder="${h.einheit === 'Stück' ? 'Stückzahl' : 'Länge in mm'}">
+            <span class="einheit">${einh}</span>
+          </div>
+          <div class="schnell">
+            ${schnell.map((n) => `<button type="button" class="zweit" data-menge="${n}" ${leer ? 'disabled' : ''}>${zahl(n)} ${einh}</button>`).join('')}
+            <button type="button" class="zweit" data-menge="${h.bestand}" ${leer ? 'disabled' : ''}>Alles</button>
+          </div>
+          <div class="feld">
+            <label for="e-notiz">Wofür? (optional)</label>
+            <input id="e-notiz" placeholder="z. B. Bauteil / Baugruppe">
+          </div>
+          <button type="submit" ${leer ? 'disabled' : ''}>Entnahme buchen</button>
+          ${leer ? '<p class="nr">Kein Bestand mehr vorhanden.</p>' : ''}
+        </form>
+
+        <details class="karte">
+          <summary>Zugang oder Bestandskorrektur</summary>
+          <form id="zugang" style="margin-top:.8rem">
+            <div class="raster">
+              <div class="feld">
+                <label for="z-art">Art</label>
+                <select id="z-art">
+                  <option value="zugang">Zugang (Menge kommt dazu)</option>
+                  <option value="korrektur">Korrektur (neuer Bestand)</option>
+                </select>
+              </div>
+              <div class="feld">
+                <label for="z-menge">Menge (${einh})</label>
+                <input id="z-menge" type="number" inputmode="decimal" min="0" step="any" required>
+              </div>
+            </div>
+            <div class="feld">
+              <label for="z-notiz">Notiz (optional)</label>
+              <input id="z-notiz" placeholder="z. B. Inventur, Lieferung">
+            </div>
+            <button type="submit" class="zweit">Buchen</button>
+          </form>
+        </details>
+
+        ${istNeu ? '' : `<div class="karte">
+          <h2 style="margin-top:0">QR-Etikett</h2>
+          <div class="druckbereich">${etikett}</div>
+          <div class="aktionen" style="margin-top:.8rem"><button id="drucken" class="zweit">Etikett drucken</button></div>
+        </div>`}
+
+        <div class="karte">
+          <h2 style="margin-top:0">Verlauf</h2>
+          ${buchungen.length ? `<table class="verlauf"><tbody>
+            ${buchungen.map((b) => `<tr>
+              <td>${new Date(b.zeitpunkt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</td>
+              <td>${ARTEN[b.art] || esc(b.art)}${b.notiz ? `<br><span class="nr">${esc(b.notiz)}</span>` : ''}</td>
+              <td class="nr">${esc((b.person || '').split('@')[0])}</td>
+              <td class="z">${b.art === 'entnahme' ? '−' : b.art === 'zugang' ? '+' : '='}${zahl(b.menge)}</td>
+              <td class="z">${zahl(b.bestand_danach)} ${einh}</td>
+            </tr>`).join('')}
+          </tbody></table>` : '<p class="nr">Noch keine Buchungen.</p>'}
+        </div>
+
+        <div class="aktionen">
+          <a class="knopf zweit" href="neu.html?id=${encodeURIComponent(h.id)}">Bearbeiten</a>
+          <button id="loeschen" class="gefahr">Löschen</button>
+          <a class="knopf zweit" href="index.html">Zur Übersicht</a>
+        </div>`;
+
+      const q = (s) => main.querySelector(s);
+      main.querySelectorAll('[data-menge]').forEach((b) => b.addEventListener('click', () => {
+        q('#menge').value = b.dataset.menge;
+      }));
+
+      q('#entnahme').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        buchen('entnahme', Number(q('#menge').value), q('#e-notiz').value, ev.submitter);
+      });
+      q('#zugang').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        buchen(q('#z-art').value, Number(q('#z-menge').value), q('#z-notiz').value, ev.submitter);
+      });
+
+      for (const knopf of main.querySelectorAll('#drucken, #drucken-neu')) {
+        knopf.addEventListener('click', () => window.print());
+      }
+
+      q('#loeschen').addEventListener('click', async () => {
+        if (!confirm(`„${h.bezeichnung}“ (${nummer(h)}) wirklich löschen? Der Verlauf wird mitgelöscht.`)) return;
+        try {
+          await db.loeschen(h.id);
+          sessionStorage.setItem('meldung', 'Halbzeug gelöscht');
+          location.href = 'index.html';
+        } catch (e) {
+          meldung('Löschen fehlgeschlagen: ' + e.message, 'fehler');
+        }
+      });
+    }
+
+    async function buchen(art, menge, notiz, knopf) {
+      if (!(menge >= 0)) return;
+      if (knopf) knopf.disabled = true;
+      try {
+        const neu = await db.buchen(id, art, menge, notiz.trim());
+        meldung(`Gebucht. Neuer Bestand: ${zahl(neu)}`);
+        if (istNeu) {
+          istNeu = false;
+          history.replaceState(null, '', 'halbzeug.html?id=' + encodeURIComponent(id));
+        }
+        await laden();
+      } catch (e) {
+        meldung(e.message, 'fehler');
+        if (knopf) knopf.disabled = false;
+      }
+    }
+
+    laden();
+    const m = sessionStorage.getItem('meldung');
+    if (m) { sessionStorage.removeItem('meldung'); meldung(m); }
+  </script>
+</body>
+</html>

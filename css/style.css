@@ -1,0 +1,130 @@
+:root {
+  --grund: #f5f6f8;
+  --karte: #ffffff;
+  --text: #1d2329;
+  --grau: #66707a;
+  --linie: #dde1e6;
+  --akzent: #e0590b;
+  --akzent-dunkel: #b84604;
+  --rot: #c62828;
+  --gruen: #2e7d32;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: var(--grund);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 16px; line-height: 1.4; }
+main { max-width: 960px; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.4rem; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+a { color: var(--akzent-dunkel); }
+
+header#kopf {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.6rem 1rem; background: #1d2329; color: #fff; position: sticky; top: 0; z-index: 5;
+}
+header#kopf .logo { color: #fff; font-weight: 700; text-decoration: none; }
+header#kopf nav { display: flex; align-items: center; gap: 0.9rem; }
+header#kopf nav a:not(.knopf), header#kopf .link { color: #fff; text-decoration: none; }
+
+.demo-hinweis { background: #fff3cd; color: #6b4e00; padding: 0.5rem 1rem; font-size: 0.85rem; text-align: center; }
+
+.knopf, button {
+  font: inherit; border: 0; border-radius: 8px; padding: 0.7rem 1.1rem; cursor: pointer;
+  background: var(--akzent); color: #fff; font-weight: 600; text-decoration: none; display: inline-block;
+}
+.knopf:hover, button:hover { background: var(--akzent-dunkel); }
+.knopf.klein { padding: 0.35rem 0.7rem; font-size: 0.9rem; }
+button.zweit, .knopf.zweit { background: #e7eaee; color: var(--text); }
+button.zweit:hover, .knopf.zweit:hover { background: #d5dae0; }
+button.gefahr { background: var(--rot); }
+button.link { background: none; padding: 0; font-weight: 400; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+label { display: block; font-size: 0.85rem; color: var(--grau); margin-bottom: 0.2rem; }
+input, select, textarea {
+  font: inherit; width: 100%; padding: 0.6rem 0.7rem; border: 1px solid var(--linie); border-radius: 8px; background: #fff;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--akzent); outline-offset: -1px; }
+.feld { margin-bottom: 0.9rem; }
+.raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 0.8rem; }
+
+.karte { background: var(--karte); border: 1px solid var(--linie); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
+
+/* Übersicht */
+.filter { display: grid; grid-template-columns: 1fr; gap: 0.6rem; margin-bottom: 1rem; }
+.filter .zeile { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.filter .check { display: flex; align-items: center; gap: 0.4rem; color: var(--text); font-size: 0.95rem; }
+.filter .check input { width: auto; }
+.anzahl { color: var(--grau); font-size: 0.9rem; margin-bottom: 0.5rem; }
+
+.gruppe { margin-bottom: 1.2rem; }
+.gruppe h2 { margin: 0 0 0.4rem; padding-bottom: 0.3rem; border-bottom: 2px solid var(--akzent); }
+.liste { list-style: none; margin: 0; padding: 0; background: var(--karte); border: 1px solid var(--linie); border-radius: 12px; overflow: hidden; }
+.liste li + li { border-top: 1px solid var(--linie); }
+.liste a {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "abm bestand" "titel titel" "neben neben";
+  gap: 0.1rem 0.8rem; padding: 0.7rem 0.9rem; color: inherit; text-decoration: none;
+}
+.liste .abm { grid-area: abm; font-weight: 700; }
+.liste .titel { grid-area: titel; }
+.liste .neben { grid-area: neben; }
+.liste .bestand { grid-area: bestand; }
+.liste a:hover { background: #fafbfc; }
+.liste .abm { font-variant-numeric: tabular-nums; }
+.liste .neben { color: var(--grau); font-size: 0.85rem; }
+.liste .bestand { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.liste li.leer .bestand { color: var(--rot); }
+.liste li.leer .titel { color: var(--grau); }
+
+/* Detail */
+.kopfdaten { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.nr { color: var(--grau); font-size: 0.9rem; }
+.gross { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gross.leer { color: var(--rot); }
+dl.daten { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.8rem 0 0; }
+dl.daten dt { color: var(--grau); }
+dl.daten dd { margin: 0; }
+.mengezeile { display: flex; gap: 0.5rem; align-items: stretch; }
+.mengezeile input { font-size: 1.3rem; }
+.mengezeile .einheit { display: flex; align-items: center; color: var(--grau); }
+.schnell { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 0.8rem; }
+.schnell button { padding: 0.35rem 0.7rem; font-size: 0.9rem; }
+details summary { cursor: pointer; font-weight: 600; }
+.aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+table.verlauf { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table.verlauf td, table.verlauf th { text-align: left; padding: 0.4rem 0.3rem; border-bottom: 1px solid var(--linie); }
+table.verlauf td.z { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Etikett */
+.etikett {
+  display: flex; gap: 3mm; align-items: center; width: 70mm; height: 36mm; padding: 2mm;
+  border: 1px dashed #999; background: #fff; color: #000; font-family: Arial, sans-serif; overflow: hidden;
+}
+.etikett .qr { width: 32mm; height: 32mm; flex: none; }
+.etikett .qr svg { width: 100%; height: 100%; display: block; }
+.etikett .txt { font-size: 9pt; line-height: 1.25; min-width: 0; }
+.etikett .txt .enr { font-size: 12pt; font-weight: 700; }
+.etikett .txt .eabm { font-size: 11pt; font-weight: 700; }
+.etikett .txt div { overflow: hidden; text-overflow: ellipsis; }
+
+.meldung { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); padding: 0.8rem 1.2rem; border-radius: 10px; color: #fff; z-index: 20; max-width: 90vw; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+.meldung.ok { background: var(--gruen); }
+.meldung.fehler { background: var(--rot); }
+
+.login { max-width: 380px; margin: 3rem auto; }
+
+@media (min-width: 700px) {
+  .filter { grid-template-columns: 2fr 1fr 1fr auto; align-items: center; }
+  .filter .zeile { display: contents; }
+  .liste a { grid-template-columns: 9rem 1fr 14rem 7rem; grid-template-areas: "abm titel neben bestand"; align-items: center; }
+}
+
+@media print {
+  body * { visibility: hidden; }
+  .druckbereich, .druckbereich * { visibility: visible; }
+  .druckbereich { position: absolute; left: 0; top: 0; }
+  .etikett { border: 0; }
+  @page { size: 70mm 36mm; margin: 0; }
+}

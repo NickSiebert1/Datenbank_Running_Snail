@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anmelden – Halbzeuglager</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="login">
+    <form id="login" class="karte">
+      <h1>🐌 Halbzeuglager</h1>
+      <p class="nr">Running Snail Racing Team – bitte mit deinem Team-Zugang anmelden.</p>
+      <div class="feld">
+        <label for="email">E-Mail</label>
+        <input id="email" type="email" autocomplete="username" required>
+      </div>
+      <div class="feld">
+        <label for="passwort">Passwort</label>
+        <input id="passwort" type="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" id="knopf">Anmelden</button>
+    </form>
+  </main>
+
+  <script type="module">
+    import { db, DEMO } from './js/db.js';
+    import { meldung } from './js/common.js';
+
+    // Nur Seiten dieser App als Ziel zulassen
+    const weiter = new URLSearchParams(location.search).get('weiter') || '';
+    const ziel = /^[a-z]+\.html(\?[^#]*)?$/i.test(weiter) && !weiter.startsWith('login') ? weiter : 'index.html';
+
+    if (DEMO || await db.benutzer()) location.replace(ziel);
+
+    document.getElementById('login').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const knopf = document.getElementById('knopf');
+      knopf.disabled = true;
+      try {
+        await db.anmelden(document.getElementById('email').value.trim(), document.getElementById('passwort').value);
+        location.replace(ziel);
+      } catch (e) {
+        meldung('Anmeldung fehlgeschlagen: ' + e.message, 'fehler');
+        knopf.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

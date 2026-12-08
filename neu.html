@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neues Halbzeug – Halbzeuglager</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="kopf"></header>
+  <main>
+    <h1 id="titel">Neues Halbzeug anlegen</h1>
+    <form id="formular" class="karte" autocomplete="off">
+      <div class="raster">
+        <div class="feld">
+          <label for="form">Form *</label>
+          <select id="form" name="form" required></select>
+        </div>
+        <div class="feld">
+          <label for="werkstoff">Werkstoff *</label>
+          <input id="werkstoff" name="werkstoff" list="werkstoffe" required placeholder="z. B. EN AW-6082">
+          <datalist id="werkstoffe"></datalist>
+        </div>
+      </div>
+
+      <div class="raster" id="masse"></div>
+
+      <div class="feld">
+        <label for="bezeichnung">Halbzeugbezeichnung *</label>
+        <input id="bezeichnung" name="bezeichnung" required placeholder="wird aus Form, Maßen und Werkstoff vorgeschlagen">
+      </div>
+
+      <div class="raster">
+        <div class="feld" id="bestand-feld">
+          <label for="bestand" id="bestand-label">Vorhandene Menge *</label>
+          <input id="bestand" name="bestand" type="number" inputmode="decimal" min="0" step="any" required>
+        </div>
+        <div class="feld">
+          <label for="einheit">Einheit</label>
+          <select id="einheit" name="einheit">
+            <option value="mm">mm (Länge)</option>
+            <option value="Stück">Stück</option>
+          </select>
+        </div>
+        <div class="feld">
+          <label for="lagerort">Lagerort</label>
+          <input id="lagerort" name="lagerort" list="lagerorte" placeholder="z. B. Regal 3, Fach B">
+          <datalist id="lagerorte"></datalist>
+        </div>
+      </div>
+
+      <div class="feld">
+        <label for="notiz">Notiz</label>
+        <textarea id="notiz" name="notiz" rows="2" placeholder="z. B. Lieferant, Zustand, für welches Bauteil reserviert"></textarea>
+      </div>
+
+      <div class="aktionen">
+        <button type="submit" id="speichern">Speichern &amp; QR-Code erstellen</button>
+        <a class="knopf zweit" href="index.html" id="abbrechen">Abbrechen</a>
+      </div>
+    </form>
+  </main>
+
+  <script type="module">
+    import { db } from './js/db.js';
+    import { seiteStarten, FORMEN, MASS_LABEL, WERKSTOFF_VORSCHLAEGE, abmessung, meldung } from './js/common.js';
+
+    await seiteStarten();
+
+    const f = document.getElementById('formular');
+    const el = (id) => document.getElementById(id);
+    const bearbeitenId = new URLSearchParams(location.search).get('id');
+    let bezeichnungVonHand = false;
+
+    for (const name of Object.keys(FORMEN)) el('form').add(new Option(name, name));
+
+    const alle = await db.alle().catch(() => []);
+    const vorschlaege = new Set([...alle.map((h) => h.werkstoff), ...WERKSTOFF_VORSCHLAEGE]);
+    el('werkstoffe').innerHTML = [...vorschlaege].map((w) => `<option value="${w.replace(/"/g, '&quot;')}">`).join('');
+    el('lagerorte').innerHTML = [...new Set(alle.map((h) => h.lagerort).filter(Boolean))]
+      .map((w) => `<option value="${w.replace(/"/g, '&quot;')}">`).join('');
+
+    function masseZeigen(werte = {}) {
+      const def = FORMEN[el('form').value];
+      el('masse').innerHTML = '';
+      for (const m of def.masse) {
+        const d = document.createElement('div');
+        d.className = 'feld';
+        const text = m === 'abmessung_text';
+        const label = el('form').value === 'Sechskant' && m === 'breite' ? 'Schlüsselweite (mm)' : MASS_LABEL[m];
+        d.innerHTML = `<label for="${m}">${label} *</label>
+          <input id="${m}" name="${m}" required ${text ? '' : 'type="number" inputmode="decimal" min="0" step="any"'}>`;
+        d.querySelector('input').value = werte[m] ?? '';
+        el('masse').appendChild(d);
+      }
+      el('masse').querySelectorAll('input').forEach((i) => i.addEventListener('input', bezeichnungVorschlagen));
+    }
+
+    function einheitAnpassen() {
+      const e = el('einheit').value;
+      el('bestand-label').textContent = e === 'mm' ? 'Vorhandene Länge in mm *' : 'Vorhandene Stückzahl *';
+    }
+
+    function daten() {
+      const fd = new FormData(f);
+      const obj = { form: fd.get('form') };
+      for (const k of ['werkstoff', 'bezeichnung', 'einheit', 'lagerort', 'notiz']) obj[k] = (fd.get(k) || '').trim() || null;
+      for (const m of ['durchmesser', 'breite', 'hoehe', 'dicke', 'wandstaerke', 'laenge']) {
+        const v = fd.get(m);
+        obj[m] = v === null || v === '' ? null : Number(v);
+      }
+      obj.abmessung_text = (fd.get('abmessung_text') || '').trim() || null;
+      return obj;
+    }
+
+    function bezeichnungVorschlagen() {
+      if (bezeichnungVonHand) return;
+      const d = daten();
+      const abm = abmessung(d).replace(/undefined|NaN/g, '').trim();
+      const werkstoffKurz = (d.werkstoff || '').split(' (')[0];
+      el('bezeichnung').value = [d.form, abm, werkstoffKurz].filter(Boolean).join(' ');
+    }
+
+    el('form').addEventListener('change', () => {
+      const alt = daten();
+      masseZeigen(alt);
+      if (!bearbeitenId) el('einheit').value = FORMEN[el('form').value].einheit;
+      einheitAnpassen();
+      bezeichnungVorschlagen();
+    });
+    el('einheit').addEventListener('change', einheitAnpassen);
+    el('werkstoff').addEventListener('input', bezeichnungVorschlagen);
+    el('bezeichnung').addEventListener('input', () => { bezeichnungVonHand = el('bezeichnung').value.trim() !== ''; });
+
+    if (bearbeitenId) {
+      const h = await db.eins(bearbeitenId);
+      if (!h) { meldung('Halbzeug nicht gefunden', 'fehler'); throw new Error('nicht gefunden'); }
+      document.title = 'Halbzeug bearbeiten – Halbzeuglager';
+      el('titel').textContent = 'Halbzeug bearbeiten';
+      el('speichern').textContent = 'Änderungen speichern';
+      el('abbrechen').href = 'halbzeug.html?id=' + encodeURIComponent(h.id);
+      el('form').value = FORMEN[h.form] ? h.form : 'Sonstiges';
+      masseZeigen(h);
+      for (const k of ['werkstoff', 'bezeichnung', 'einheit', 'lagerort', 'notiz']) el(k).value = h[k] ?? '';
+      bezeichnungVonHand = true;
+      // Bestand wird nur über Buchungen geändert (Detailseite → Korrektur)
+      el('bestand-feld').hidden = true;
+      el('bestand').required = false;
+      el('einheit').disabled = true;
+    } else {
+      el('form').value = 'Rundstab';
+      el('einheit').value = 'mm';
+      masseZeigen();
+    }
+    einheitAnpassen();
+
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const knopf = el('speichern');
+      knopf.disabled = true;
+      try {
+        const d = daten();
+        if (bearbeitenId) {
+          delete d.einheit;
+          await db.aendern(bearbeitenId, d);
+          sessionStorage.setItem('meldung', 'Gespeichert');
+          location.href = 'halbzeug.html?id=' + encodeURIComponent(bearbeitenId);
+        } else {
+          const id = await db.anlegen(d, Number(el('bestand').value));
+          location.href = 'halbzeug.html?id=' + encodeURIComponent(id) + '&neu=1';
+        }
+      } catch (e) {
+        meldung('Speichern fehlgeschlagen: ' + e.message, 'fehler');
+        knopf.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

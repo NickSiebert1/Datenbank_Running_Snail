@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Halbzeuglager – Running Snail Racing Team</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="kopf"></header>
+  <main>
+    <h1>Halbzeug im Lager</h1>
+
+    <div class="filter">
+      <input id="suche" type="search" placeholder="Suchen: z. B. 6082 Ø20, Rohr 25x2, Regal 3 …" autocomplete="off">
+      <div class="zeile">
+        <select id="f-werkstoff"><option value="">Alle Werkstoffe</option></select>
+        <select id="f-form"><option value="">Alle Formen</option></select>
+      </div>
+      <label class="check"><input id="f-vorrat" type="checkbox" checked> nur vorrätige</label>
+    </div>
+
+    <div class="anzahl" id="anzahl"></div>
+    <div id="ergebnis"><p>Lade …</p></div>
+  </main>
+
+  <script type="module">
+    import { db } from './js/db.js';
+    import { seiteStarten, esc, abmessung, bestandText, nummer, vergleich, passtZuSuche, meldung } from './js/common.js';
+
+    await seiteStarten();
+
+    const el = (id) => document.getElementById(id);
+    const suche = el('suche'), fWerkstoff = el('f-werkstoff'), fForm = el('f-form'), fVorrat = el('f-vorrat');
+
+    // Filter in der URL merken, damit "Zurück" vom Detail die Ansicht erhält
+    const params = new URLSearchParams(location.search);
+    suche.value = params.get('q') || '';
+    if (params.get('alle') === '1') fVorrat.checked = false;
+
+    let alle = [];
+    try {
+      alle = (await db.alle()).sort(vergleich);
+    } catch (e) {
+      el('ergebnis').innerHTML = `<p>Fehler beim Laden: ${esc(e.message)}</p>`;
+      throw e;
+    }
+
+    const optionen = (sel, werte, gewaehlt) => {
+      for (const w of werte) sel.add(new Option(w, w, false, w === gewaehlt));
+    };
+    const coll = new Intl.Collator('de', { numeric: true });
+    optionen(fWerkstoff, [...new Set(alle.map((h) => h.werkstoff))].sort(coll.compare), params.get('w'));
+    optionen(fForm, [...new Set(alle.map((h) => h.form))].sort(coll.compare), params.get('f'));
+
+    function zeigen() {
+      const q = suche.value.trim();
+      const treffer = alle.filter((h) =>
+        (!fWerkstoff.value || h.werkstoff === fWerkstoff.value) &&
+        (!fForm.value || h.form === fForm.value) &&
+        (!fVorrat.checked || Number(h.bestand) > 0) &&
+        passtZuSuche(h, q));
+
+      const p = new URLSearchParams();
+      if (q) p.set('q', q);
+      if (fWerkstoff.value) p.set('w', fWerkstoff.value);
+      if (fForm.value) p.set('f', fForm.value);
+      if (!fVorrat.checked) p.set('alle', '1');
+      history.replaceState(null, '', p.toString() ? '?' + p : location.pathname);
+
+      el('anzahl').textContent = `${treffer.length} von ${alle.length} Positionen`;
+      if (!alle.length) {
+        el('ergebnis').innerHTML = '<div class="karte">Noch kein Halbzeug erfasst. <a href="neu.html">Erstes Halbzeug anlegen</a></div>';
+        return;
+      }
+      if (!treffer.length) {
+        el('ergebnis').innerHTML = '<div class="karte">Nichts gefunden.</div>';
+        return;
+      }
+
+      const gruppen = new Map();
+      for (const h of treffer) {
+        if (!gruppen.has(h.werkstoff)) gruppen.set(h.werkstoff, []);
+        gruppen.get(h.werkstoff).push(h);
+      }
+      let html = '';
+      for (const [werkstoff, liste] of gruppen) {
+        html += `<section class="gruppe"><h2>${esc(werkstoff)}</h2><ul class="liste">`;
+        for (const h of liste) {
+          const leer = Number(h.bestand) <= 0;
+          html += `<li class="${leer ? 'leer' : ''}"><a href="halbzeug.html?id=${encodeURIComponent(h.id)}">
+            <span class="abm">${esc(abmessung(h)) || '–'}</span>
+            <span class="titel">${esc(h.bezeichnung)}</span>
+            <span class="neben">${esc(h.form)}${h.lagerort ? ' · ' + esc(h.lagerort) : ''} · ${nummer(h)}</span>
+            <span class="bestand">${leer ? 'leer' : esc(bestandText(h))}</span>
+          </a></li>`;
+        }
+        html += '</ul></section>';
+      }
+      el('ergebnis').innerHTML = html;
+    }
+
+    suche.addEventListener('input', zeigen);
+    for (const s of [fWerkstoff, fForm, fVorrat]) s.addEventListener('change', zeigen);
+    zeigen();
+
+    const m = sessionStorage.getItem('meldung');
+    if (m) { sessionStorage.removeItem('meldung'); meldung(m); }
+  </script>
+</body>
+</html>
